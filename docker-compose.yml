@@ -10,6 +10,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - "psqldata:/var/lib/postgresql/data"
+    mem_limit: 256m
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
@@ -22,6 +23,7 @@ services:
       - "6379:6379"
     volumes:
       - "redisdata:/data"
+    mem_limit: 128m
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -29,7 +31,7 @@ services:
       retries: 5
   
   kafka:
-    image: apache/kafka:latest
+    image: apache/kafka-native:4.4.0
     ports:
       - "9092:9092"
     environment:
@@ -46,6 +48,7 @@ services:
       KAFKA_LOG_DIRS: "/var/lib/kafka/data"
     volumes:
       - kafka-data:/var/lib/kafka/data
+    mem_limit: 512m
 
 
 volumes:

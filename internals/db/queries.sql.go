@@ -12,7 +12,8 @@ import (
 )
 
 const createWatch = `-- name: CreateWatch :one
-Insert into watches (user_email, telegram_chat_id , url , css_selector , target_price , check_interval_sec) values ($1 , $2 , $3 , $4 , $5 , $6) returning id, user_email, telegram_chat_id, url, css_selector, target_price, current_price, check_interval_sec, next_check_at, is_active, created_at
+Insert into watches (user_email, telegram_chat_id , url , css_selector , target_price , check_interval_sec) 
+values ($1 , $2 , $3 , $4 , $5 , $6) returning id, user_email, telegram_chat_id, url, css_selector, target_price, current_price, check_interval_sec, next_check_at, is_active, created_at
 `
 
 type CreateWatchParams struct {
@@ -48,4 +49,112 @@ func (q *Queries) CreateWatch(ctx context.Context, arg CreateWatchParams) (Watch
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const deactivateWatch = `-- name: DeactivateWatch :exec
+Update watches set is_active = FALSE where id = $1
+`
+
+func (q *Queries) DeactivateWatch(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deactivateWatch, id)
+	return err
+}
+
+const getPriceHistory = `-- name: GetPriceHistory :many
+Select id, watch_id, price, checked_at from price_history where watch_id = $1 order by checked_at desc limit $2 offset $3
+`
+
+type GetPriceHistoryParams struct {
+	WatchID pgtype.UUID `json:"watch_id"`
+	Limit   int32       `json:"limit"`
+	Offset  int32       `json:"offset"`
+}
+
+func (q *Queries) GetPriceHistory(ctx context.Context, arg GetPriceHistoryParams) ([]PriceHistory, error) {
+	rows, err := q.db.Query(ctx, getPriceHistory, arg.WatchID, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PriceHistory{}
+	for rows.Next() {
+		var i PriceHistory
+		if err := rows.Scan(
+			&i.ID,
+			&i.WatchID,
+			&i.Price,
+			&i.CheckedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getWatchByID = `-- name: GetWatchByID :one
+Select id, user_email, telegram_chat_id, url, css_selector, target_price, current_price, check_interval_sec, next_check_at, is_active, created_at from watches where id = $1
+`
+
+func (q *Queries) GetWatchByID(ctx context.Context, id pgtype.UUID) (Watch, error) {
+	row := q.db.QueryRow(ctx, getWatchByID, id)
+	var i Watch
+	err := row.Scan(
+		&i.ID,
+		&i.UserEmail,
+		&i.TelegramChatID,
+		&i.Url,
+		&i.CssSelector,
+		&i.TargetPrice,
+		&i.CurrentPrice,
+		&i.CheckIntervalSec,
+		&i.NextCheckAt,
+		&i.IsActive,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const listWatches = `-- name: ListWatches :many
+Select id, user_email, telegram_chat_id, url, css_selector, target_price, current_price, check_interval_sec, next_check_at, is_active, created_at from watches where is_active = TRUE order by created_at desc limit $1 offset $2
+`
+
+type ListWatchesParams struct {
+	Limit  int32 `json:"limit"`
+	Offset int32 `json:"offset"`
+}
+
+func (q *Queries) ListWatches(ctx context.Context, arg ListWatchesParams) ([]Watch, error) {
+	rows, err := q.db.Query(ctx, listWatches, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Watch{}
+	for rows.Next() {
+		var i Watch
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserEmail,
+			&i.TelegramChatID,
+			&i.Url,
+			&i.CssSelector,
+			&i.TargetPrice,
+			&i.CurrentPrice,
+			&i.CheckIntervalSec,
+			&i.NextCheckAt,
+			&i.IsActive,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
