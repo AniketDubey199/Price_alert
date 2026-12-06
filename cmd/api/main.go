@@ -1,0 +1,59 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+
+	"github.com/AniketDubey199/internals/db"
+	"github.com/AniketDubey199/internals/handler"
+	"github.com/AniketDubey199/internals/queue"
+	"github.com/AniketDubey199/internals/routes"
+	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/joho/godotenv"
+)
+
+func main() {
+	if err := godotenv.Load(); err != nil {
+		log.Println("No .env file found")
+	}
+	host := os.Getenv("POSTGRES_HOST")
+	if host == "" {
+		host = "localhost"
+	}
+	ctx := context.Background()
+	// pgxpool setup
+	connstr := fmt.Sprintf("postgres://%s:%s@%s:5432/%s?sslmode=disable",
+		os.Getenv("POSTGRE_USER"),
+		os.Getenv("POSTGRE_PASS"),
+		host,
+		os.Getenv("POSTGRE_DB"),
+	)
+	pool, err := pgxpool.New(ctx, connstr)
+	if err != nil {
+		log.Println(err.Error())
+	}
+	if err := pool.Ping(context.Background()); err != nil {
+		log.Fatalf("Unable to ping Postgres: %v", err)
+	}
+	defer pool.Close()
+	queries := db.New(pool)
+
+	// redis setup
+	addredis := os.Getenv("REDIS_URI")
+	if addredis == "" {
+		addredis = "localhost:6379"
+	}
+	redisClient, err := queue.NewClient(ctx, addredis)
+	if err != nil {
+		log.Println("Cannot connect to redis")
+	}
+	defer redisClient.Close()
+
+	// fiber setup
+	app := fiber.New()
+	jobhandler := handler.NewJobHandler(queries)
+	routes.RouteHandling(app, jobhandler)
+}
