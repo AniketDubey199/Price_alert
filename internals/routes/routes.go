@@ -6,6 +6,6 @@ import (
 )
 
 func RouteHandling(app *fiber.App, handler *handler.Jobhandler) {
-	jobs := app.Group("/jobs")
-	// jobs.Post("/watch")
+	jobs := app.Group("/watches")
+	jobs.Post("/watch", handler.CreateWatch)
 }

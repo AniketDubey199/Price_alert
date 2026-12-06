@@ -10,6 +10,7 @@ import (
 	"github.com/AniketDubey199/internals/handler"
 	"github.com/AniketDubey199/internals/queue"
 	"github.com/AniketDubey199/internals/routes"
+	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
@@ -26,10 +27,10 @@ func main() {
 	ctx := context.Background()
 	// pgxpool setup
 	connstr := fmt.Sprintf("postgres://%s:%s@%s:5432/%s?sslmode=disable",
-		os.Getenv("POSTGRE_USER"),
-		os.Getenv("POSTGRE_PASS"),
+		os.Getenv("POSTGRES_USER"),
+		os.Getenv("POSTGRES_PASS"),
 		host,
-		os.Getenv("POSTGRE_DB"),
+		os.Getenv("POSTGRES_DB"),
 	)
 	pool, err := pgxpool.New(ctx, connstr)
 	if err != nil {
@@ -54,6 +55,12 @@ func main() {
 
 	// fiber setup
 	app := fiber.New()
-	jobhandler := handler.NewJobHandler(queries)
+	validate := validator.New()
+	jobhandler := handler.NewJobHandler(queries, validate)
 	routes.RouteHandling(app, jobhandler)
+
+	log.Println("Producer API listening on :8080")
+
+	app.Listen(":" + os.Getenv("API_PORT"))
+
 }
