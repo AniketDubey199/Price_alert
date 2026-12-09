@@ -8,4 +8,6 @@ import (
 func RouteHandling(app *fiber.App, handler *handler.Jobhandler) {
 	jobs := app.Group("/watches")
 	jobs.Post("/watch", handler.CreateWatch)
+	jobs.Get("/watches", handler.ListActiveWatches)
+	jobs.Get("/:id", handler.GetWatchesById)
 }

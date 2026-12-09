@@ -1,18 +1,20 @@
 package handler
 
 import (
+	"errors"
 	"strconv"
 
 	"github.com/AniketDubey199/internals/db"
 	"github.com/AniketDubey199/internals/queue"
 	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type CreateWatch struct {
-	User_email         string  `json:"email" validate:"required,email"`
-	Telegram_chat_id   string  `json:"chat_id"`
+	User_email         string  `json:"user_email" validate:"required,email"`
+	Telegram_chat_id   string  `json:"telegram_chat_id"`
 	Url                string  `json:"url" validate:"required,http_url"`
 	Css_selector       string  `json:"css_selector" validate:"required"`
 	Target_price       float64 `json:"target_price" validate:"required,gt=0"`
@@ -70,4 +72,86 @@ func (h *Jobhandler) CreateWatch(c fiber.Ctx) error {
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(watches)
+}
+
+func (h *Jobhandler) ListActiveWatches(c fiber.Ctx) error {
+	limit := c.Query("limit", "20")
+	intlimit, _ := strconv.Atoi(limit)
+	offset := c.Query("offset", "0")
+	intoffset, _ := strconv.Atoi(offset)
+
+	watches, err := h.queries.ListWatches(c.Context(), db.ListWatchesParams{
+		Limit:  int32(intlimit),
+		Offset: int32(intoffset),
+	})
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+	return c.Status(fiber.StatusOK).JSON(watches)
+}
+
+func (h *Jobhandler) GetWatchesById(c fiber.Ctx) error {
+	var id pgtype.UUID
+	if err := id.Scan(c.Params("id")); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "cannot get the id (get jobs by ID)",
+		})
+	}
+
+	watch, err := h.queries.GetWatchByID(c.Context(), id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+				"error": "No data found",
+			})
+		}
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+	return c.Status(fiber.StatusOK).JSON(watch)
+}
+
+func (h *Jobhandler) GetPriceHistoryById(c fiber.Ctx) error {
+	var id pgtype.UUID
+	if err := id.Scan(c.Params("id")); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "cannot get the id (get jobs by ID)",
+		})
+	}
+	_, err := h.queries.GetWatchByID(c.Context(), id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+				"error": "No data found",
+			})
+		}
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+
+	limit := c.Query("limit", "50")
+	intlimit, _ := strconv.Atoi(limit)
+	offset := c.Query("offset", "0")
+	intoffset, _ := strconv.Atoi(offset)
+
+	prices, err := h.queries.GetPriceHistory(c.Context(), db.GetPriceHistoryParams{
+		WatchID: id,
+		Limit:   int32(intlimit),
+		Offset:  int32(intoffset),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+				"error": "No data found",
+			})
+		}
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+	return c.Status(fiber.StatusOK).JSON(prices)
 }
