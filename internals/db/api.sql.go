@@ -161,3 +161,43 @@ func (q *Queries) ListWatches(ctx context.Context, arg ListWatchesParams) ([]Wat
 	}
 	return items, nil
 }
+
+const updateWatch = `-- name: UpdateWatch :one
+Update watches set 
+is_active = coalesce($2,is_active),
+target_price = coalesce($3,target_price) ,
+check_interval_sec = coalesce($4::int,check_interval_sec)
+where id = $1
+returning id, user_email, telegram_chat_id, url, css_selector, target_price, current_price, check_interval_sec, next_check_at, is_active, created_at
+`
+
+type UpdateWatchParams struct {
+	ID               pgtype.UUID    `json:"id"`
+	IsActive         pgtype.Bool    `json:"is_active"`
+	TargetPrice      pgtype.Numeric `json:"target_price"`
+	CheckIntervalSec pgtype.Int4    `json:"check_interval_sec"`
+}
+
+func (q *Queries) UpdateWatch(ctx context.Context, arg UpdateWatchParams) (Watch, error) {
+	row := q.db.QueryRow(ctx, updateWatch,
+		arg.ID,
+		arg.IsActive,
+		arg.TargetPrice,
+		arg.CheckIntervalSec,
+	)
+	var i Watch
+	err := row.Scan(
+		&i.ID,
+		&i.UserEmail,
+		&i.TelegramChatID,
+		&i.Url,
+		&i.CssSelector,
+		&i.TargetPrice,
+		&i.CurrentPrice,
+		&i.CheckIntervalSec,
+		&i.NextCheckAt,
+		&i.IsActive,
+		&i.CreatedAt,
+	)
+	return i, err
+}

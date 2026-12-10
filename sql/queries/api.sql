@@ -14,3 +14,10 @@ Update watches set is_active = FALSE where id = $1 and is_active = TRUE;
 -- name: GetPriceHistory :many
 Select * from price_history where watch_id = $1 order by checked_at desc limit $2 offset $3;
 
+-- name: UpdateWatch :one
+Update watches set 
+is_active = coalesce(sqlc.narg(is_active),is_active),
+target_price = coalesce(sqlc.narg(target_price),target_price) ,
+check_interval_sec = coalesce(sqlc.narg(check_interval_sec)::int,check_interval_sec)
+where id = $1
+returning *;

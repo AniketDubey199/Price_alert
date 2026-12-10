@@ -21,6 +21,12 @@ type CreateWatch struct {
 	Check_interval_sec int     `json:"check_interval_sec" validate:"omitempty,gte=60"`
 }
 
+type UpdateWatch struct {
+	Target_Price       *float64 `json:"target_price" validate:"omitempty,gt=0"`
+	Check_interval_sec *int     `json:"check_interval_sec" validate:"omitempty,gte=60"`
+	Is_active          *bool    `json:"is_active"`
+}
+
 type Jobhandler struct {
 	queries   *db.Queries
 	client    *queue.Client
@@ -128,7 +134,7 @@ func (h *Jobhandler) GetPriceHistoryById(c fiber.Ctx) error {
 				"error": "No data found",
 			})
 		}
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
@@ -154,4 +160,88 @@ func (h *Jobhandler) GetPriceHistoryById(c fiber.Ctx) error {
 		})
 	}
 	return c.Status(fiber.StatusOK).JSON(prices)
+}
+
+func (h *Jobhandler) DeactivateWatch(c fiber.Ctx) error {
+	var id pgtype.UUID
+	if err := id.Scan(c.Params("id")); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "cannot get the id (get jobs by ID)",
+		})
+	}
+	number, err := h.queries.DeactivateWatch(c.Context(), id)
+	if number == 0 {
+		return c.Status(fiber.StatusOK).JSON(fiber.Map{
+			"message": "No Active watches for this id",
+		})
+	}
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "Cannot Deactivate the given watch",
+		})
+	}
+	return c.Status(fiber.StatusNoContent).JSON(number)
+}
+
+func (h *Jobhandler) UpdateWatch(c fiber.Ctx) error {
+	var id pgtype.UUID
+	if err := id.Scan(c.Params("id")); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "cannot get the id (get jobs by ID)",
+		})
+	}
+	var req UpdateWatch
+	if err := c.Bind().JSON(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid body",
+		})
+	}
+	if req.Check_interval_sec == nil && req.Is_active == nil && req.Target_Price == nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid body",
+		})
+	}
+	if err := h.validator.Struct(req); err != nil {
+		errors := err.(validator.ValidationErrors)
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": errors.Error(),
+		})
+	}
+
+	var targetprice pgtype.Numeric
+
+	params := db.UpdateWatchParams{ID: id}
+	if req.Check_interval_sec != nil {
+		params.CheckIntervalSec = pgtype.Int4{
+			Int32: int32(*req.Check_interval_sec),
+			Valid: true,
+		}
+	}
+	if req.Is_active != nil {
+		params.IsActive = pgtype.Bool{
+			Bool:  *req.Is_active,
+			Valid: true,
+		}
+	}
+	if req.Target_Price != nil {
+		if err := targetprice.Scan(strconv.FormatFloat(*req.Target_Price, 'f', -1, 64)); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+				"error": err.Error(),
+			})
+		}
+		params.TargetPrice = targetprice
+	}
+
+	watches, err := h.queries.UpdateWatch(c.Context(), params)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+				"error": "No data found",
+			})
+		}
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+	return c.Status(fiber.StatusOK).JSON(watches)
 }

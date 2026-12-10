@@ -10,4 +10,6 @@ func RouteHandling(app *fiber.App, handler *handler.Jobhandler) {
 	jobs.Post("/watch", handler.CreateWatch)
 	jobs.Get("/watches", handler.ListActiveWatches)
 	jobs.Get("/:id", handler.GetWatchesById)
+	jobs.Delete("/:id", handler.DeactivateWatch)
+	jobs.Patch("/:id", handler.UpdateWatch)
 }
