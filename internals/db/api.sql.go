@@ -63,6 +63,44 @@ func (q *Queries) DeactivateWatch(ctx context.Context, id pgtype.UUID) (int64, e
 	return result.RowsAffected(), nil
 }
 
+const getAlertLogByWatchId = `-- name: GetAlertLogByWatchId :many
+SELECT id, watch_id, triggered_price, channel, status, error_msg, created_at from alert_logs where watch_id = $1 order by created_at desc limit $2 offset $3
+`
+
+type GetAlertLogByWatchIdParams struct {
+	WatchID pgtype.UUID `json:"watch_id"`
+	Limit   int32       `json:"limit"`
+	Offset  int32       `json:"offset"`
+}
+
+func (q *Queries) GetAlertLogByWatchId(ctx context.Context, arg GetAlertLogByWatchIdParams) ([]AlertLog, error) {
+	rows, err := q.db.Query(ctx, getAlertLogByWatchId, arg.WatchID, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AlertLog{}
+	for rows.Next() {
+		var i AlertLog
+		if err := rows.Scan(
+			&i.ID,
+			&i.WatchID,
+			&i.TriggeredPrice,
+			&i.Channel,
+			&i.Status,
+			&i.ErrorMsg,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getPriceHistory = `-- name: GetPriceHistory :many
 Select id, watch_id, price, checked_at from price_history where watch_id = $1 order by checked_at desc limit $2 offset $3
 `
@@ -96,6 +134,45 @@ func (q *Queries) GetPriceHistory(ctx context.Context, arg GetPriceHistoryParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const getSystemStats = `-- name: GetSystemStats :one
+with CTE_watches as (
+    select ( select count(*) from watches where is_active = TRUE )as active_watches , 
+    (select count(*) from watches where is_active = FALSE ) as inactive_watches 
+),
+CTE_totalPrice as (
+    select count(*) as total_price_checks from price_history
+),
+CTE_AlertLogs as (
+    select (select count(*) from alert_logs where status = 'SENT')as alerts_sent , 
+    (select count(*) from alert_logs where status = 'FAILED')
+    as alerts_failed
+)
+select ctw.active_watches , ctw.inactive_watches,
+ctp.total_price_checks , cta.alerts_failed , cta.alerts_sent
+from CTE_watches as ctw , CTE_AlertLogs as cta , CTE_totalPrice as ctp
+`
+
+type GetSystemStatsRow struct {
+	ActiveWatches    int64 `json:"active_watches"`
+	InactiveWatches  int64 `json:"inactive_watches"`
+	TotalPriceChecks int64 `json:"total_price_checks"`
+	AlertsFailed     int64 `json:"alerts_failed"`
+	AlertsSent       int64 `json:"alerts_sent"`
+}
+
+func (q *Queries) GetSystemStats(ctx context.Context) (GetSystemStatsRow, error) {
+	row := q.db.QueryRow(ctx, getSystemStats)
+	var i GetSystemStatsRow
+	err := row.Scan(
+		&i.ActiveWatches,
+		&i.InactiveWatches,
+		&i.TotalPriceChecks,
+		&i.AlertsFailed,
+		&i.AlertsSent,
+	)
+	return i, err
 }
 
 const getWatchByID = `-- name: GetWatchByID :one

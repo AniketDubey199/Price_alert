@@ -245,3 +245,55 @@ func (h *Jobhandler) UpdateWatch(c fiber.Ctx) error {
 	}
 	return c.Status(fiber.StatusOK).JSON(watches)
 }
+
+func (h *Jobhandler) GetAlertLogs(c fiber.Ctx) error {
+	limit := c.Query("limit", "50")
+	intlimit, _ := strconv.Atoi(limit)
+	offset := c.Query("offset", "0")
+	intoffset, _ := strconv.Atoi(offset)
+
+	var id pgtype.UUID
+	if err := id.Scan(c.Params("id")); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "cannot get the id (get jobs by ID)",
+		})
+	}
+	_, err := h.queries.GetWatchByID(c.Context(), id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+				"error": "No data found",
+			})
+		}
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+
+	logs, err := h.queries.GetAlertLogByWatchId(c.Context(), db.GetAlertLogByWatchIdParams{
+		WatchID: id,
+		Limit:   int32(intlimit),
+		Offset:  int32(intoffset),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+				"error": "cannot find the row",
+			})
+		}
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+	return c.Status(fiber.StatusOK).JSON(logs)
+}
+
+func (h *Jobhandler) GetSystemStats(c fiber.Ctx) error {
+	data, err := h.queries.GetSystemStats(c.Context())
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+	return c.Status(fiber.StatusOK).JSON(data)
+}
