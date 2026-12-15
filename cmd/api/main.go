@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/AniketDubey199/internals/db"
 	"github.com/AniketDubey199/internals/handler"
@@ -35,6 +37,7 @@ func main() {
 	pool, err := pgxpool.New(ctx, connstr)
 	if err != nil {
 		log.Println(err.Error())
+		return
 	}
 	if err := pool.Ping(context.Background()); err != nil {
 		log.Fatalf("Unable to ping Postgres: %v", err)
@@ -63,4 +66,8 @@ func main() {
 
 	app.Listen(":" + os.Getenv("API_PORT"))
 
+	defer pool.Close()
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	<-ctx.Done()
 }

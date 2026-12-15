@@ -171,7 +171,7 @@ func (h *Jobhandler) DeactivateWatch(c fiber.Ctx) error {
 	}
 	number, err := h.queries.DeactivateWatch(c.Context(), id)
 	if number == 0 {
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
 			"message": "No Active watches for this id",
 		})
 	}

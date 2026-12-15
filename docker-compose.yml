@@ -33,16 +33,17 @@ services:
   kafka:
     image: apache/kafka-native:4.4.0
     ports:
-      - "9092:9092"
+      - "9094:9094"
     environment:
       KAFKA_KRAFT_MODE : "true"
       KAFKA_PROCESS_ROLES : controller,broker
       KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093" # this if for the controller to talk with brokers
-      KAFKA_LISTENERS : PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS : PLAINTEXT://localhost:9092
+      KAFKA_LISTENERS : INTERNAL://:9092,EXTERNAL://:9094,CONTROLLER://:9093 # internal means the services connectinng to broker through this port and kafka opens these ports
+      KAFKA_ADVERTISED_LISTENERS : EXTERNAL://localhost:9094,INTERNAL://kafka:9092 # if go is in container it will connect to broker with kafka:9092 else if go is ouside then localhost:9094
       KAFKA_CONTROLLER_LISTENER_NAMES : CONTROLLER
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       CLUSTER_ID: "uIzfrm-lSvOCHSblDynMag"
       KAFKA_NODE_ID: 1
       KAFKA_LOG_DIRS: "/var/lib/kafka/data"
