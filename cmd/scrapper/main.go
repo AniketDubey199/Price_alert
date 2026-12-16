@@ -36,23 +36,29 @@ func main() {
 	if err := pool.Ping(context.Background()); err != nil {
 		log.Fatalf("Connot connect to postgres: %v", err)
 	}
-	_ = db.New(pool)
+	defer pool.Close()
+	queries := db.New(pool)
+
 	broker := os.Getenv("KAFKA_BROKERS")
 	kafka, err := kgo.NewClient(
 		kgo.SeedBrokers(broker),
 		kgo.AllowAutoTopicCreation(),
+		kgo.DefaultProduceTopic("price.checked"),
 	)
 	if err != nil {
-		log.Fatalf("cannot connect to kafa : %v", err)
+		log.Fatalf("cannot connect to kafka : %v", err)
 	}
-	pingCtx, _ := context.WithTimeout(context.Background(), 5*time.Second)
+	pingCtx, cancelPing := context.WithTimeout(context.Background(), 5*time.Second)
 	if err := kafka.Ping(pingCtx); err != nil {
 		log.Fatalf("Cannot ping to kafka: %v", err)
 	}
+	cancelPing()
 	defer kafka.Close()
+
 	log.Println("Scrapper Running")
-	defer pool.Close()
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	<-ctx.Done()
+	kfkctx, _ := context.WithTimeout(context.Background(), 5*time.Second)
+	kafka.Flush(kfkctx)
 }
