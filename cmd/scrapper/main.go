@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
 	"github.com/AniketDubey199/internals/db"
+	"github.com/AniketDubey199/internals/scraper"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 	"github.com/twmb/franz-go/pkg/kgo"
@@ -55,10 +57,14 @@ func main() {
 	cancelPing()
 	defer kafka.Close()
 
+	cnf := scraper.LoadConfig()
+	s := scraper.NewScraper(queries, kafka, &http.Client{}, cnf)
+
 	log.Println("Scrapper Running")
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	<-ctx.Done()
-	kfkctx, _ := context.WithTimeout(context.Background(), 5*time.Second)
+	s.Run(ctx)
+	kfkctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
 	kafka.Flush(kfkctx)
 }
