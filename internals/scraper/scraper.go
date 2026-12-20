@@ -80,7 +80,7 @@ func (s *Scraper) Worker(ctx context.Context, jobs <-chan db.Watch) {
 }
 
 func (s *Scraper) processWatch(ctx context.Context, job db.Watch) {
-	val, err := s.fetchPrice(ctx, job.Url, job.CssSelector, job.ID)
+	val, err := s.fetchPrice(ctx, job.Url, job.CssSelector)
 	if err != nil {
 		fmt.Println("Some error in fetching price")
 		return
@@ -143,7 +143,7 @@ func (s *Scraper) processWatch(ctx context.Context, job db.Watch) {
 
 }
 
-func (s *Scraper) fetchPrice(ctx context.Context, joburl string, jobselector string, jobId pgtype.UUID) (float64, error) {
+func (s *Scraper) fetchPrice(ctx context.Context, joburl string, jobselector string) (float64, error) {
 	newctx, cancel := context.WithTimeout(ctx, s.cfg.Http_timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(newctx, http.MethodGet, joburl, nil)
