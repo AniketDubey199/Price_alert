@@ -12,3 +12,5 @@ runapi:
 	go run cmd/api/main.go
 runscrapper:
 	go run cmd/scrapper/main.go
+runconsumer:
+	go run cmd/consumer/main.go

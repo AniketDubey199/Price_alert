@@ -18,8 +18,8 @@ type Config struct {
 func LoadConfig() *Config {
 	cfg := &Config{
 		DatabaseUrl:   envadd("POSTGRES_USER", "POSTGRES_PASS", "POSTGRES_DB"),
-		RedisAddr:     "localhost:6379",
-		KafkaBroker:   "localhost:9094",
+		RedisAddr:     os.Getenv("REDIS_URI"),
+		KafkaBroker:   os.Getenv("KAFKA_BROKERS"),
 		AlertWindow:   envtime("ALERT_COOLDOWN_SEC"),
 		BatchSize:     10,
 		FlushInterval: 5 * time.Second,
