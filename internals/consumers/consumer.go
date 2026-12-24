@@ -114,6 +114,7 @@ func (e *Consumers) flushDB(ctx context.Context, rows []db.InsertPriceHistoryPar
 	}
 	return nil
 }
+
 func (e *Consumers) GetDataFromRecords(rec *kgo.Record) (row db.InsertPriceHistoryParams, err error) {
 	var ev events.PriceChecked
 	if err = json.Unmarshal(rec.Value, &ev); err != nil {
