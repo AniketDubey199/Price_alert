@@ -3,9 +3,10 @@ package queue
 import (
 	"context"
 	"fmt"
+	"time"
+
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
-	"time"
 )
 
 type Client struct {
@@ -53,7 +54,7 @@ func (c *Client) CoolDownRemaining(ctx context.Context, key string) (time.Durati
 	if err != nil {
 		return 0, err
 	}
-	if ttl < 0 {
+	if ttl <= 0 {
 		return 0, nil
 	}
 	return ttl, nil
@@ -72,6 +73,5 @@ func (c *Client) CoolDownRelease(ctx context.Context, key string, token string) 
 
 func (c *Client) DeleteAlert(ctx context.Context, key string) error {
 	err := c.rdb.Del(ctx, key).Err()
-
 	return err
 }

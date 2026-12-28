@@ -89,7 +89,7 @@ func (e *Consumers) process(ctx context.Context, recs []*kgo.Record) error {
 func (e *Consumers) buildRows(ctx context.Context, recs []*kgo.Record) []db.InsertPriceHistoryParams {
 	rows := make([]db.InsertPriceHistoryParams, 0, len(recs))
 	for _, rec := range recs {
-		row, err := e.GetDataFromRecords(rec)
+		row, err := GetDataFromRecords(rec)
 		if err != nil { // poison pill: committed along with the batch
 			slog.WarnContext(ctx, "skipping bad record", "partition", rec.Partition, "offset", rec.Offset, "err", err)
 			continue
@@ -115,7 +115,7 @@ func (e *Consumers) flushDB(ctx context.Context, rows []db.InsertPriceHistoryPar
 	return nil
 }
 
-func (e *Consumers) GetDataFromRecords(rec *kgo.Record) (row db.InsertPriceHistoryParams, err error) {
+func GetDataFromRecords(rec *kgo.Record) (row db.InsertPriceHistoryParams, err error) {
 	var ev events.PriceChecked
 	if err = json.Unmarshal(rec.Value, &ev); err != nil {
 		return row, fmt.Errorf("unmarshal: %w", err)
